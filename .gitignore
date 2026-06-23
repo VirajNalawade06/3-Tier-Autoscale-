@@ -1,0 +1,32 @@
+node_modules/
+npm-debug.log*
+yarn-error.log*
+dist/
+build/
+.env
+.env.local
+.env.*.local
+.DS_Store
+.vscode/
+.idea/
+.pytest_cache/
+__pycache__/
+*.pyc
+coverage/
+logs/
+*.log
+docker-compose.override.yml
+/.docker/
+*.tgz
+*.zip
+
+# Kubernetes and local manifests
+.kube/
+kubeconfig*
+
+# Terraform
+.terraform/
+
+# Mac files
+.Spotlight-V100
+.Trashes
