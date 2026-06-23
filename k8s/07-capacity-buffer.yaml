@@ -1,0 +1,36 @@
+# THE KEY TO FAST SCALING:
+# New pods schedule almost instantly IF there's already free node capacity.
+# Waiting for Karpenter/Cluster Autoscaler to launch a new EC2 instance takes
+# 30-60+ seconds - that alone blows the 3-second budget.
+#
+# This Deployment runs low-priority "pause" pods that reserve exactly the
+# amount of spare CPU/memory you want kept idle and ready. When backend/
+# frontend scale up, the scheduler instantly preempts (evicts) these
+# placeholder pods to make room - which takes milliseconds, not minutes.
+# Karpenter then launches replacement capacity in the background for the
+# *next* burst, refilling the buffer.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: capacity-buffer
+  namespace: three-tier-demo
+spec:
+  replicas: 6   # tune so buffer capacity >= your largest expected single burst
+  selector:
+    matchLabels: { app: capacity-buffer }
+  template:
+    metadata:
+      labels: { app: capacity-buffer }
+    spec:
+      priorityClassName: overprovisioning
+      terminationGracePeriodSeconds: 0
+      containers:
+        - name: pause
+          image: registry.k8s.io/pause:3.9
+          resources:
+            requests:
+              cpu: 250m       # match this to your real backend pod's request size
+              memory: 256Mi
+            limits:
+              cpu: 250m
+              memory: 256Mi

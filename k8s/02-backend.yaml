@@ -1,0 +1,67 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: three-tier-demo
+  labels: { app: backend }
+spec:
+  replicas: 4   # baseline already above minimum traffic - see README on "warm baseline"
+  selector:
+    matchLabels: { app: backend }
+  strategy:
+    rollingUpdate:
+      maxSurge: 100%
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels: { app: backend }
+    spec:
+      # Default priority - will preempt overprovisioning placeholder pods immediately
+      priorityClassName: ""
+      terminationGracePeriodSeconds: 10
+      containers:
+        - name: backend
+          image: 462684257712.dkr.ecr.ap-south-1.amazonaws.com/three-tier-backend:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          env:
+            - name: PGHOST
+              value: postgres.three-tier-demo.svc.cluster.local
+          envFrom:
+            - secretRef:
+                name: postgres-secret
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+          readinessProbe:
+            httpGet: { path: /ready, port: 8080 }
+            initialDelaySeconds: 0
+            periodSeconds: 1
+            timeoutSeconds: 1
+            failureThreshold: 2
+          livenessProbe:
+            httpGet: { path: /health, port: 8080 }
+            initialDelaySeconds: 3
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend-svc
+  namespace: three-tier-demo
+spec:
+  selector: { app: backend }
+  ports:
+    - port: 8080
+      targetPort: 8080
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: backend-pdb
+  namespace: three-tier-demo
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels: { app: backend }

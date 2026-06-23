@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>3-Tier Autoscale Demo</title>
+<style>
+  body { font-family: -apple-system, Arial, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 20px; color: #222; }
+  h1 { font-size: 1.4rem; }
+  button { padding: 10px 16px; margin-right: 8px; cursor: pointer; }
+  pre { background: #f4f4f4; padding: 12px; border-radius: 6px; overflow-x: auto; }
+  .pod { color: #0a7; font-weight: bold; }
+</style>
+</head>
+<body>
+  <h1>3-Tier Autoscale Demo (Frontend → Backend → Postgres)</h1>
+  <p>Backend pod currently serving requests: <span class="pod" id="pod">-</span></p>
+  <button onclick="hitData()">Call /api/data (DB tier)</button>
+  <button onclick="hitLoad()">Generate CPU load (triggers scale-up)</button>
+  <pre id="out">Click a button to send a request to the backend.</pre>
+<script>
+const BACKEND = window.BACKEND_URL || '/api';
+async function hitData() {
+  const r = await fetch(BACKEND + '/data');
+  const j = await r.json();
+  document.getElementById('pod').innerText = j.pod;
+  document.getElementById('out').innerText = JSON.stringify(j, null, 2);
+}
+async function hitLoad() {
+  const r = await fetch(BACKEND + '/cpu-load?ms=200');
+  const j = await r.json();
+  document.getElementById('pod').innerText = j.pod;
+  document.getElementById('out').innerText = JSON.stringify(j, null, 2);
+}
+</script>
+</body>
+</html>

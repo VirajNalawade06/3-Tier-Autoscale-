@@ -1,0 +1,40 @@
+# Requires Karpenter installed on the EKS cluster (see README).
+# Karpenter typically provisions a new node in 30-60s - still far slower
+# than 3s. The overprovisioning buffer (next file) is what actually closes
+# that gap by keeping spare capacity warm at all times.
+apiVersion: karpenter.sh/v1alpha5
+kind: Provisioner
+metadata:
+  name: fast-scale-provisioner
+spec:
+  requirements:
+    - key: karpenter.sh/capacity-type
+      operator: In
+      values: ["on-demand"]   # spot adds variable launch latency - avoid for latency-critical pool
+    - key: kubernetes.io/arch
+      operator: In
+      values: ["amd64"]
+    - key: node.kubernetes.io/instance-type
+      operator: In
+      values: ["m6i.large", "m6i.xlarge", "c6i.large"]
+  limits:
+    resources:
+      cpu: 200
+  providerRef:
+    name: default
+  ttlSecondsAfterEmpty: 30
+---
+apiVersion: karpenter.k8s.aws/v1alpha1
+kind: AWSNodeTemplate
+metadata:
+  name: default
+spec:
+  amiFamily: AL2
+  instanceProfile: "eks-8acf7825-6bfd-e603-694a-9c99c357ee13"
+  subnetSelector:
+    karpenter.sh/discovery: "three-tier-cluster"
+  securityGroupSelector:
+    karpenter.sh/discovery: "three-tier-cluster"
+  # Pre-pulling app images onto new nodes shaves several seconds off cold start.
+  # Reference your image(s) here so Karpenter-launched nodes cache them via
+  # the AMI's containerd, or bake a custom AMI with images pre-pulled for best results.

@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: three-tier-demo
+---
+# Low priority class used by the capacity-buffer ("overprovisioner") pods.
+# Real app pods use default/higher priority and will preempt these instantly,
+# which is what lets new replicas schedule without waiting on node autoscaling.
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: overprovisioning
+value: -1
+globalDefault: false
+description: "Used by placeholder pods that reserve spare node capacity for fast scale-out"

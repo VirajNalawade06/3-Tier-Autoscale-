@@ -1,0 +1,42 @@
+# Requires KEDA installed in the cluster (see README "Install KEDA").
+# KEDA creates and manages an HPA under the hood, but lets us poll a custom
+# signal (requests-per-second / in-flight requests) on a much shorter
+# interval than vanilla HPA's default 15s metrics-server sync.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: backend-scaledobject
+  namespace: three-tier-demo
+spec:
+  scaleTargetRef:
+    name: backend
+  minReplicaCount: 4        # warm baseline - never scale below this
+  maxReplicaCount: 40
+  pollingInterval: 2        # seconds between metric checks (KEDA's fastest practical setting)
+  cooldownPeriod: 60        # wait before scaling back down, avoids flapping
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleUp:
+          stabilizationWindowSeconds: 0
+          policies:
+            - type: Percent
+              value: 300
+              periodSeconds: 5
+            - type: Pods
+              value: 12
+              periodSeconds: 5
+          selectPolicy: Max
+        scaleDown:
+          stabilizationWindowSeconds: 120
+          policies:
+            - type: Percent
+              value: 20
+              periodSeconds: 60
+  triggers:
+    - type: metrics-api
+      metadata:
+        targetValue: "5"                 # scale up once RPS-per-pod exceeds this
+        url: "http://backend-svc.three-tier-demo.svc.cluster.local:8080/api/metrics"
+        valueLocation: "requestsPerSecond"
+        method: "GET"
